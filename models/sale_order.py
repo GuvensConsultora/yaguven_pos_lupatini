@@ -5,6 +5,23 @@ from odoo.exceptions import UserError
 class SaleOrder(models.Model):
     _inherit = 'sale.order'
 
+    @api.depends('margin')
+    def _compute_extra_total_fields(self):
+        """Pedido de Anael (30/11/2026): la línea «Margen (x%)» que sale_margin agrega debajo
+        del total sólo la ve quien tiene «Ver margen en ventas». Se saca por etiqueta exacta
+        (la misma que arma sale_margin), así no se toca «Ventaja total» ni otras líneas."""
+        super()._compute_extra_total_fields()
+        if self.env.user.has_group('yaguven_pos_lupatini.group_ver_margen_ventas'):
+            return
+        for order in self:
+            if not order.margin or not order.extra_total_fields:
+                continue
+            etiqueta = self.env._("Margin (%(percent).0f%%)", percent=order.margin_percent * 100)
+            grupos = order.extra_total_fields
+            for grupo in grupos:
+                grupo['lines'] = [l for l in grupo.get('lines', []) if l.get('label') != etiqueta]
+            order.extra_total_fields = grupos
+
     @api.model
     def yg_crear_presupuesto_desde_caja(self, config_id, datos):
         """Guarda el carrito de la caja como presupuesto de Ventas (pedido de Anael, 04/11/2026).

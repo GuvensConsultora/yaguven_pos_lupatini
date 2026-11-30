@@ -1,14 +1,16 @@
 {
     "name": "Yagüven — POS Lupatini Display",
-    "version": "20.0.1.19.0",
+    "version": "20.0.1.20.0",
     "category": "Point of Sale",
     "summary": "Toggle tarjeta/lista; árbol de categorías con breadcrumb; precio y stock en tarjeta.",
     "author": "Yagüven C.G.",
     "website": "https://yaguven.com",
     "license": "LGPL-3",
-    "depends": ["point_of_sale", "pos_sale"],
+    "depends": ["point_of_sale", "pos_sale", "sale_margin"],
     "data": [
         "security/tope_descuento_security.xml",
+        "security/margen_security.xml",
+        "views/sale_order_margen_views.xml",
         "views/product_pricelist_views.xml",
         "views/product_template_views.xml",
         "views/product_pricelist_item_menu.xml",

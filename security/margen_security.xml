@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- Pedido de Anael (30/11/2026): el margen del pedido de venta sólo lo ven ella y Lucas.
+         El grupo nace vacío (regla B.23): a quién se le da se decide desde Ajustes › Usuarios. -->
+    <record id="module_category_margen_ventas" model="ir.module.category">
+        <field name="name">Margen en ventas</field>
+        <field name="sequence">97</field>
+    </record>
+
+    <record id="privilege_margen_ventas" model="res.groups.privilege">
+        <field name="name">Margen en ventas</field>
+        <field name="category_id" ref="module_category_margen_ventas"/>
+        <field name="sequence">97</field>
+    </record>
+
+    <record id="group_ver_margen_ventas" model="res.groups">
+        <field name="name">Ver margen en ventas</field>
+        <field name="privilege_id" ref="privilege_margen_ventas"/>
+        <field name="comment">Quien tiene este permiso ve el margen y el costo en los pedidos de
+            venta (línea «Margen» debajo del total y columnas de margen y costo). El resto no.</field>
+    </record>
+
+</odoo>

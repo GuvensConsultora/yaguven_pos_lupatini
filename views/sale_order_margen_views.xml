@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- Columnas de margen y costo en las líneas del pedido: sólo para «Ver margen en ventas».
+         La línea «Margen (x%)» del pie la saca models/sale_order.py (_compute_extra_total_fields). -->
+    <record id="sale_order_form_margen_por_permiso" model="ir.ui.view">
+        <field name="name">sale.order.form.yaguven.margen.permiso</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale_margin.sale_margin_sale_order"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='order_line']//list//field[@name='margin']" position="attributes">
+                <attribute name="groups">yaguven_pos_lupatini.group_ver_margen_ventas</attribute>
+            </xpath>
+            <xpath expr="//field[@name='order_line']//list//field[@name='margin_percent']" position="attributes">
+                <attribute name="groups">yaguven_pos_lupatini.group_ver_margen_ventas</attribute>
+            </xpath>
+            <xpath expr="//field[@name='order_line']//list//field[@name='purchase_price']" position="attributes">
+                <attribute name="groups">yaguven_pos_lupatini.group_ver_margen_ventas</attribute>
+            </xpath>
+        </field>
+    </record>
+
+</odoo>
