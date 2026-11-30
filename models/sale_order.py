@@ -8,18 +8,24 @@ class SaleOrder(models.Model):
     @api.depends('margin')
     def _compute_extra_total_fields(self):
         """Pedido de Anael (30/11/2026): la línea «Margen (x%)» que sale_margin agrega debajo
-        del total sólo la ve quien tiene «Ver margen en ventas». Se saca por etiqueta exacta
-        (la misma que arma sale_margin), así no se toca «Ventaja total» ni otras líneas."""
+        del total sólo la ve quien tiene «Ver margen en ventas».
+
+        Se identifica por su importe (= order.margin) y por llevar el porcentaje en la
+        etiqueta, NO por el texto: `env._` traduce con el módulo que lo llama, así que desde
+        acá «Margin (%)» queda en inglés y nunca coincide con la etiqueta traducida por
+        sale_margin (probado en producción 30/11). «Ventaja total» no lleva «%»."""
         super()._compute_extra_total_fields()
         if self.env.user.has_group('yaguven_pos_lupatini.group_ver_margen_ventas'):
             return
         for order in self:
             if not order.margin or not order.extra_total_fields:
                 continue
-            etiqueta = self.env._("Margin (%(percent).0f%%)", percent=order.margin_percent * 100)
             grupos = order.extra_total_fields
             for grupo in grupos:
-                grupo['lines'] = [l for l in grupo.get('lines', []) if l.get('label') != etiqueta]
+                grupo['lines'] = [
+                    l for l in grupo.get('lines', [])
+                    if not (l.get('value') == order.margin and '%' in (l.get('label') or ''))
+                ]
             order.extra_total_fields = grupos
 
     @api.model
