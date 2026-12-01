@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- Pedido de Anael (01/12/2026): como el botón rojo de la versión 17, volver a borrador las
+         facturas de proveedor sólo para algunas personas. El grupo nace vacío (regla B.23): a quién
+         se le da se decide desde Ajustes › Usuarios. -->
+    <record id="module_category_volver_borrador" model="ir.module.category">
+        <field name="name">Facturas de proveedor</field>
+        <field name="sequence">98</field>
+    </record>
+
+    <record id="privilege_volver_borrador" model="res.groups.privilege">
+        <field name="name">Facturas de proveedor</field>
+        <field name="category_id" ref="module_category_volver_borrador"/>
+        <field name="sequence">98</field>
+    </record>
+
+    <record id="group_volver_borrador_proveedor" model="res.groups">
+        <field name="name">Volver facturas de proveedor a borrador</field>
+        <field name="privilege_id" ref="privilege_volver_borrador"/>
+        <field name="comment">Quien tiene este permiso ve el botón «Volver a borrador» en las
+            facturas y notas de crédito de proveedor ya confirmadas.</field>
+    </record>
+
+</odoo>
