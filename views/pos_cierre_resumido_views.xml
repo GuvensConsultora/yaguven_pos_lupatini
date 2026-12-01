@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Pedido de Anael (01/12/2026): el comprobante del cierre de caja (informe X/Z) sale con
+         todo lo vendido, devuelto y cancelado, producto por producto. Lo que usan es el bloque de
+         PAGOS, IMPUESTOS y TOTAL: se sacan los tres bloques de productos. -->
+    <template id="pos_sale_details_receipt_resumido" inherit_id="point_of_sale.pos_sale_details_receipt">
+        <xpath expr="//t[t[@t-call='point_of_sale.pos_sale_details_receipt_product_line']]" position="replace"/>
+        <xpath expr="//t[t[@t-call='point_of_sale.pos_sale_details_receipt_product_line']]" position="replace"/>
+        <xpath expr="//t[t[@t-call='point_of_sale.pos_sale_details_receipt_product_line']]" position="replace"/>
+    </template>
+</odoo>
