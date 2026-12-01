@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- El número en rojo avisa un salto de numeración (falta el comprobante anterior).
+         En compras el número es del proveedor y los saltos son normales: el aviso queda
+         sólo para ventas. -->
+    <record id="view_invoice_tree_sin_salto_compras" model="ir.ui.view">
+        <field name="name">account.move.list.sin.salto.compras</field>
+        <field name="model">account.move</field>
+        <field name="inherit_id" ref="account.view_invoice_tree"/>
+        <field name="arch" type="xml">
+            <field name="name" position="attributes">
+                <attribute name="decoration-danger">made_sequence_gap and state == 'posted' and move_type not in ('in_invoice', 'in_refund', 'in_receipt')</attribute>
+            </field>
+        </field>
+    </record>
+</odoo>
