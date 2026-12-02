@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Presupuesto impreso de la caja con IVA incluido en precio unitario e importe (pedido de
+         Anael, 02/12/2026). Usa el interruptor nativo hide_taxes_details («ocultar impuestos y
+         mostrar importes con impuestos en las líneas»); los totales siguen con el IVA aparte. -->
+    <template id="report_saleorder_document_iva_caja" inherit_id="sale.report_saleorder_document">
+        <xpath expr="//t[@t-set='hide_taxes_details']" position="attributes">
+            <attribute name="t-value">doc.yg_desde_caja</attribute>
+        </xpath>
+        <xpath expr="//td[@name='td_product_priceunit']/span[@t-field='line.price_unit']" position="before">
+            <span t-elif="not collapse_prices and doc.yg_desde_caja"
+                  t-field="line.yg_price_unit_iva"
+                  t-options='{"widget": "monetary", "display_currency": doc.currency_id}'/>
+        </xpath>
+    </template>
+</odoo>

@@ -1,4 +1,4 @@
-from odoo import _, api, models
+from odoo import _, api, fields, models
 from odoo.exceptions import UserError
 
 
@@ -100,3 +100,40 @@ class SaleOrder(models.Model):
             'Presupuesto guardado desde la caja %(caja)s por %(usuario)s.',
             caja=config.name, usuario=self.env.user.name))
         return {'id': presupuesto.id, 'name': presupuesto.name}
+
+
+class SaleOrderPresupuestoCaja(models.Model):
+    """Pedido de Anael (02/12/2026): el presupuesto impreso de la caja muestra precio unitario
+    e importe con IVA, como se ven en pantalla; el IVA sigue discriminado en los totales.
+    «Por ahora sólo los de PDV»: los presupuestos de Ventas quedan como están.
+
+    Un presupuesto es de caja si su origen es el nombre de una caja (así lo deja
+    yg_crear_presupuesto_desde_caja). No se cambia la configuración de precios de la compañía
+    (account_price_include): movería todos los precios del sistema."""
+    _inherit = 'sale.order'
+
+    yg_desde_caja = fields.Boolean(string='Presupuesto de caja', compute='_compute_yg_desde_caja')
+
+    @api.depends('origin')
+    def _compute_yg_desde_caja(self):
+        cajas = set(self.env['pos.config'].sudo().search([]).mapped('name'))
+        for order in self:
+            order.yg_desde_caja = bool(order.origin) and order.origin in cajas
+
+
+class SaleOrderLinePresupuestoCaja(models.Model):
+    _inherit = 'sale.order.line'
+
+    yg_price_unit_iva = fields.Monetary(
+        string='Precio unitario con IVA', compute='_compute_yg_price_unit_iva',
+        currency_field='currency_id')
+
+    @api.depends('price_unit', 'tax_ids', 'product_id', 'order_id.partner_shipping_id')
+    def _compute_yg_price_unit_iva(self):
+        for line in self:
+            if line.tax_ids:
+                line.yg_price_unit_iva = line.tax_ids.compute_all(
+                    line.price_unit, line.currency_id, 1.0, product=line.product_id,
+                    partner=line.order_id.partner_shipping_id)['total_included']
+            else:
+                line.yg_price_unit_iva = line.price_unit
