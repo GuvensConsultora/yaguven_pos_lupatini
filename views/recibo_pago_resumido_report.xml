@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Pedido de Anael (02/12/2026): el recibo de pago mostraba, por cada factura, el total,
+         los pagos anteriores y el saldo, y parecía que el cliente había pagado más de lo que pagó
+         (caso: recibo de 650.000 con tres facturas). Ahora muestra una línea por factura con lo
+         que cancela ESTE pago y lo que le queda a la factura; abajo, el total del recibo, que
+         coincide con el importe del encabezado. Si una parte del pago no se aplicó a facturas,
+         sale en su propia línea «A cuenta». -->
+    <template id="report_payment_receipt_resumido" inherit_id="account.report_payment_receipt_document">
+        <xpath expr="//table[@name='invoices']" position="replace">
+            <t t-set="invoices" t-value="o.reconciled_invoice_ids or o.reconciled_bill_ids"/>
+            <t t-set="filas" t-value="[]"/>
+            <t t-foreach="invoices" t-as="inv">
+                <t t-if="inv.move_type != 'entry'">
+                    <t t-set="aplicado" t-value="sum(r['amount_invoice'] for r in inv._get_reconciled_invoices_partials_for_receipt() if r['name'] == o.move_id.name)"/>
+                    <t t-if="aplicado" t-set="filas" t-value="filas + [(inv, aplicado)]"/>
+                </t>
+            </t>
+            <t t-set="total_aplicado" t-value="sum(f[1] for f in filas)"/>
+            <t t-set="a_cuenta" t-value="o.currency_id.round(o.amount - abs(total_aplicado))"/>
+            <table name="invoices" t-if="values['display_invoices'] and filas" class="table table-borderless">
+                <thead>
+                    <tr>
+                        <th><span>Factura</span></th>
+                        <th><span>Fecha</span></th>
+                        <th class="text-end"><span>Pagado con este recibo</span></th>
+                        <th class="text-end"><span>Saldo actual de la factura</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr t-foreach="filas" t-as="fila">
+                        <td><span t-out="fila[0].name"/></td>
+                        <td><span t-field="fila[0].invoice_date"/></td>
+                        <td class="text-end"><span t-out="fila[1]" t-options="{'widget': 'monetary', 'display_currency': fila[0].currency_id}"/></td>
+                        <td class="text-end">
+                            <span t-if="fila[0].currency_id.is_zero(fila[0].amount_residual)">Cancelada</span>
+                            <span t-else="" t-out="fila[0].amount_residual" t-options="{'widget': 'monetary', 'display_currency': fila[0].currency_id}"/>
+                        </td>
+                    </tr>
+                    <tr t-if="a_cuenta &gt; 0">
+                        <td colspan="2">A cuenta (sin aplicar a facturas)</td>
+                        <td class="text-end"><span t-out="a_cuenta" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/></td>
+                        <td/>
+                    </tr>
+                    <tr class="border-top border-dark">
+                        <td colspan="2"><strong>Total del recibo</strong></td>
+                        <td class="text-end"><strong><span t-out="o.amount" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/></strong></td>
+                        <td/>
+                    </tr>
+                </tbody>
+            </table>
+        </xpath>
+    </template>
+</odoo>
