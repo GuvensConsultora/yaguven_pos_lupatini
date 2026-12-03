@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- RECIBO / ORDEN DE PAGO (pedido de Anael y Horacio, 03/12/2026): lectura en dos partes.
+         1) Qué facturas cancela y cuánto les queda. 2) Cómo pagó: una línea por medio
+         (efectivo, tarjeta, Mercado Pago, cada cheque, cada retención). Un total que cierra con
+         las dos partes y, si sobra, la línea «A cuenta». Sin colores: todo dicho en texto.
+         El cálculo vive en account.payment.group._yg_recibo_datos (sale de la conciliación real:
+         en los recibos migrados la lista de facturas del recibo está vacía). -->
+    <template id="report_payment_group_document_lupatini"
+              inherit_id="yaguven_payment_group.report_payment_group_document">
+        <xpath expr="//div[hasclass('page')]/h4[1]" position="before">
+            <t t-set="yg" t-value="o._yg_recibo_datos()"/>
+            <t t-set="es_cobro" t-value="o.payment_type == 'inbound'"/>
+
+            <h4 class="mt-4">
+                <span t-if="es_cobro">Facturas que cancela este recibo</span>
+                <span t-else="">Facturas que cancela esta orden de pago</span>
+            </h4>
+            <table class="table table-sm" t-if="yg['facturas']">
+                <thead>
+                    <tr>
+                        <th>Factura</th>
+                        <th>Fecha</th>
+                        <th class="text-end">Pagado ahora</th>
+                        <th class="text-end">Saldo actual de la factura</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr t-foreach="yg['facturas']" t-as="f">
+                        <td><span t-out="f['numero']"/></td>
+                        <td><span t-out="f['fecha']" t-options="{'widget': 'date'}"/></td>
+                        <td class="text-end"><span t-out="f['pagado']" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/></td>
+                        <td class="text-end">
+                            <span t-if="o.currency_id.is_zero(f['saldo'])">Cancelada</span>
+                            <span t-else="" t-out="f['saldo']" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/>
+                        </td>
+                    </tr>
+                    <tr t-if="yg['a_cuenta']">
+                        <td colspan="2">A cuenta (sin aplicar a facturas)</td>
+                        <td class="text-end"><span t-out="yg['a_cuenta']" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/></td>
+                        <td/>
+                    </tr>
+                </tbody>
+            </table>
+            <p t-else="">
+                <span t-if="yg['a_cuenta']">No cancela facturas: el importe queda a cuenta.</span>
+            </p>
+
+            <h4 class="mt-4">
+                <span t-if="es_cobro">Cómo pagó</span>
+                <span t-else="">Cómo pagamos</span>
+            </h4>
+            <table class="table table-sm">
+                <thead>
+                    <tr>
+                        <th>Medio de pago</th>
+                        <th>Detalle</th>
+                        <th class="text-end">Importe</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr t-foreach="yg['medios']" t-as="m">
+                        <td><span t-out="m['nombre']"/></td>
+                        <td><span t-out="m['detalle']"/></td>
+                        <td class="text-end"><span t-out="m['importe']" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/></td>
+                    </tr>
+                    <tr style="border-top: 2px solid #000;">
+                        <th colspan="2" style="font-size: 1.15rem;">
+                            <span t-if="es_cobro">Total recibido</span>
+                            <span t-else="">Total pagado</span>
+                        </th>
+                        <th class="text-end" style="font-size: 1.15rem;">
+                            <span t-out="yg['total_medios']" t-options="{'widget': 'monetary', 'display_currency': o.currency_id}"/>
+                        </th>
+                    </tr>
+                </tbody>
+            </table>
+        </xpath>
+        <!-- Lo anterior (comprobantes, saldo en rojo, medios, sobrante/anticipo) se saca. -->
+        <xpath expr="//div[hasclass('page')]/h4[3]" position="replace"/>
+        <xpath expr="//div[hasclass('page')]/table[3]" position="replace"/>
+        <xpath expr="//div[@t-if='o.pending_balance_amount']" position="replace"/>
+        <xpath expr="//div[hasclass('page')]/h4[3]" position="replace"/>
+        <xpath expr="//div[hasclass('page')]/table[3]" position="replace"/>
+        <xpath expr="//div[@t-if='o.net_to_cancel_amount']" position="replace"/>
+        <xpath expr="//div[@t-if='o.advance_amount']" position="replace"/>
+    </template>
+</odoo>

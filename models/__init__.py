@@ -6,3 +6,4 @@ from . import sale_order
 from . import sale_order_line
 from . import sesion_caja
 from . import account_move
+from . import recibo_cobro
