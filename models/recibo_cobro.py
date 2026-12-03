@@ -69,8 +69,21 @@ class AccountPaymentGroup(models.Model):
                     detalle.append("cupón %s" % p.card_voucher_number)
             if not detalle and p.memo:
                 detalle.append(p.memo)
-            medios.append({"nombre": nombre, "detalle": " · ".join(detalle), "importe": p.amount})
+            medios.append({"nombre": nombre, "detalle": " · ".join(detalle), "importe": p.amount,
+                           "es_retencion": (p.journal_id.name or "").lower().startswith("reten")})
+        # En los recibos/OP migrados del sistema anterior la retención quedó dos veces: como pago
+        # en el diario de retenciones y como registro de retención (para el certificado). Se
+        # muestra una sola vez: si coincide en importe con un pago de diario de retención, va
+        # en esa línea. En los nuevos el pago va neto y la retención aparte (no hay doble).
+        pagos_retencion = [m for m in medios if m.get("es_retencion")]
         for w in self.withholding_ids:
+            gemelo = next((m for m in pagos_retencion
+                           if self.currency_id.compare_amounts(m["importe"], w.amount) == 0), None)
+            if gemelo:
+                pagos_retencion.remove(gemelo)
+                if w.name:
+                    gemelo["detalle"] = " · ".join(x for x in (gemelo["detalle"], "certificado %s" % w.name) if x)
+                continue
             medios.append({"nombre": "Retención %s" % (w.tax_id.name or ""),
                            "detalle": ("certificado %s" % w.name) if w.name else "",
                            "importe": w.amount})
