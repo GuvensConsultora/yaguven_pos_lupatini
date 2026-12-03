@@ -28,6 +28,25 @@ class SaleOrder(models.Model):
                 ]
             order.extra_total_fields = grupos
 
+    def action_confirm(self):
+        """No se confirma un pedido con una línea sin producto (pedido de Horacio, 03/12/2026).
+
+        Una línea tipeada a mano sin elegir el producto no genera movimiento: no sale en la
+        entrega ni en el remito (caso S73190, «MOLDURA…» y «PEGAMENTO…», 30/11). Las
+        secciones y notas (display_type) no cuentan. Para lo que no está en el catálogo,
+        «zz VARIOS» con la descripción; para el flete, el servicio «flete»."""
+        for order in self:
+            sueltas = order.order_line.filtered(lambda l: not l.display_type and not l.product_id)
+            if sueltas:
+                nombres = '\n'.join('• %s' % (l.name or '').split('\n')[0][:60] for l in sueltas)
+                raise UserError(_(
+                    "El pedido %(pedido)s tiene líneas sin producto elegido:\n%(nombres)s\n\n"
+                    "Elegí el producto de la lista (si no está en el catálogo, «zz VARIOS» "
+                    "con la descripción; para el flete, «flete»). Sin producto, esas líneas "
+                    "no salen en la entrega ni en el remito.",
+                    pedido=order.name, nombres=nombres))
+        return super().action_confirm()
+
     @api.model
     def yg_crear_presupuesto_desde_caja(self, config_id, datos):
         """Guarda el carrito de la caja como presupuesto de Ventas (pedido de Anael, 04/11/2026).
