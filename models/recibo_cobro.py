@@ -50,10 +50,12 @@ class AccountPaymentGroup(models.Model):
                     medios.append({"nombre": "Cheque Nº %s" % ch.name, "detalle": " · ".join(detalle),
                                    "importe": ch.amount})
                 continue
-            if p.journal_id.type == "cash":
+            # El nombre del diario es lo que reconocen (Mercado Pago, Tarjetas de crédito Padua,
+            # Retención de Ganancia…). Ojo: los diarios de retención son de tipo «cash», así que
+            # no se puede deducir «Efectivo» del tipo; sólo se traduce el «Cash» genérico.
+            nombre = p.journal_id.name
+            if nombre in ("Cash", "Efectivo"):
                 nombre = "Efectivo"
-            else:
-                nombre = p.journal_id.name
             detalle = []
             if p.is_card_journal or p.card_brand or p.card_last_digits:
                 marca = dict(p._fields["card_brand"]._description_selection(self.env)).get(p.card_brand)
