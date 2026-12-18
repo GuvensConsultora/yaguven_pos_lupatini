@@ -8,3 +8,4 @@ from . import sesion_caja
 from . import account_move
 from . import recibo_cobro
 from . import res_partner
+from . import report_pricelist
