@@ -22,9 +22,25 @@ patch(ControlButtons.prototype, {
             this.notification.add(_t("El carrito está vacío."), { type: "warning" });
             return;
         }
-        if (orden.lines.some((l) => l.sale_order_origin_id)) {
+        // Carrito que vino de un presupuesto («Cotización/orden»): se actualiza ese mismo
+        // presupuesto en vez de crear otro (pedido de Lucas, 18/12/2026). Antes se frenaba acá.
+        const origenes = new Set(
+            orden.lines.filter((l) => l.sale_order_origin_id).map((l) => l.sale_order_origin_id.id)
+        );
+        if (origenes.size > 1) {
             this.notification.add(
-                _t("Este carrito viene de un presupuesto que ya existe: no se vuelve a guardar."),
+                _t("El carrito mezcla productos de más de un presupuesto: no se puede actualizar. Guardalos por separado."),
+                { type: "warning" }
+            );
+            return;
+        }
+        const anticipo = this.pos.config.down_payment_product_id;
+        if (
+            origenes.size &&
+            orden.lines.some((l) => anticipo && l.product_id.id === anticipo.id)
+        ) {
+            this.notification.add(
+                _t("El carrito tiene un anticipo: sacalo antes de actualizar el presupuesto."),
                 { type: "warning" }
             );
             return;
@@ -46,22 +62,33 @@ patch(ControlButtons.prototype, {
                 price_unit: l.price_unit,
                 discount: l.discount || 0,
                 tax_ids: (l.tax_ids || []).map((t) => t.id),
+                sale_order_line_id: l.sale_order_line_id?.id || false,
             })),
         };
 
-        // Si el servidor rechaza (cliente anónimo, cantidades), el error se muestra solo y el
-        // carrito queda intacto en la caja: no se borra nada antes de tener el presupuesto.
-        const presupuesto = await this.pos.data.call(
-            "sale.order",
-            "yg_crear_presupuesto_desde_caja",
-            [this.pos.config.id, datos]
-        );
+        // Si el servidor rechaza (cliente anónimo, cantidades, presupuesto ya confirmado), el
+        // error se muestra solo y el carrito queda intacto en la caja: no se borra nada antes de
+        // tener el presupuesto.
+        const [origenId] = origenes;
+        const presupuesto = origenId
+            ? await this.pos.data.call("sale.order", "yg_actualizar_presupuesto_desde_caja", [
+                  this.pos.config.id,
+                  origenId,
+                  datos,
+              ])
+            : await this.pos.data.call("sale.order", "yg_crear_presupuesto_desde_caja", [
+                  this.pos.config.id,
+                  datos,
+              ]);
 
         await this.pos.deleteOrders([orden]);
         await this.pos.afterOrderDeletion();
-        this.notification.add(_t("Presupuesto %s guardado.", presupuesto.name), {
-            type: "success",
-        });
+        this.notification.add(
+            origenId
+                ? _t("Presupuesto %s actualizado.", presupuesto.name)
+                : _t("Presupuesto %s guardado.", presupuesto.name),
+            { type: "success" }
+        );
 
         // Imprimir el presupuesto para dárselo al cliente (pedido de Anael, 19/11/2026). Va
         // después de guardarlo: si el PDF falla, el presupuesto ya existe y se reimprime desde

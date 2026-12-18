@@ -101,6 +101,91 @@ class SaleOrder(models.Model):
             caja=config.name, usuario=self.env.user.name))
         return {'id': presupuesto.id, 'name': presupuesto.name}
 
+    @api.model
+    def yg_actualizar_presupuesto_desde_caja(self, config_id, order_id, datos):
+        """Actualiza un presupuesto existente con el carrito de la caja (pedido de Lucas, 18/12/2026).
+
+        Caso: el cliente vuelve y pide más cosas. El cajero trae el presupuesto con
+        «Cotización/orden», suma productos y toca «Guardar como presupuesto». Antes el botón se
+        frenaba («ya existe»); ahora el presupuesto queda IGUAL al carrito, con el mismo número:
+        - línea del carrito que vino del presupuesto (`sale_order_line_id`) → se actualiza
+          cantidad, precio, descuento e impuestos;
+        - línea nueva del carrito → se agrega;
+        - línea del presupuesto que el cajero sacó del carrito → se borra.
+
+        Frenos (UserError, el carrito queda intacto en la caja):
+        - el presupuesto ya no está en borrador/enviado (confirmado o cancelado);
+        - el cliente del carrito no es el del presupuesto;
+        - el presupuesto tiene anticipos o líneas ya cobradas en otra orden de caja: borrar o
+          cambiar esas líneas rompería lo cobrado.
+
+        `datos`: igual que en yg_crear_presupuesto_desde_caja, y cada línea puede traer
+        `sale_order_line_id`. Devuelve {'id', 'name'}.
+        """
+        config = self.env['pos.config'].browse(config_id).exists()
+        if not config:
+            raise UserError(_('No se encontró la caja.'))
+        presupuesto = self.browse(order_id or 0).exists()
+        if not presupuesto:
+            raise UserError(_('No se encontró el presupuesto original.'))
+        if presupuesto.state not in ('draft', 'sent'):
+            raise UserError(_('El presupuesto %s ya no se puede modificar (está confirmado o '
+                              'cancelado). Guardá los productos nuevos como otro presupuesto.',
+                              presupuesto.name))
+        if (datos.get('partner_id') or 0) != presupuesto.partner_id.id:
+            raise UserError(_('El cliente del carrito no es el del presupuesto %(p)s (%(c)s). '
+                              'Volvé a poner ese cliente para actualizarlo.',
+                              p=presupuesto.name, c=presupuesto.partner_id.display_name))
+
+        lineas = [l for l in datos.get('lines') or [] if l.get('product_id')]
+        if not lineas:
+            raise UserError(_('El carrito está vacío: no hay nada para guardar en el presupuesto.'))
+        if any((l.get('qty') or 0) <= 0 for l in lineas):
+            raise UserError(_('El carrito tiene líneas en cero o en negativo (devoluciones). '
+                              'Un presupuesto sólo lleva cantidades positivas.'))
+
+        de_producto = presupuesto.order_line.filtered(lambda sl: not sl.display_type)
+        cobradas = de_producto.filtered(
+            lambda sl: sl.is_downpayment or sl.pos_order_line_ids.filtered(
+                lambda pl: pl.order_id.state not in ('draft', 'cancel')))
+        if cobradas:
+            raise UserError(_('El presupuesto %s ya tiene anticipos o productos cobrados en caja: '
+                              'no lo modificamos para no tocar lo cobrado. Guardá los productos '
+                              'nuevos como otro presupuesto.', presupuesto.name))
+
+        comandos, usadas = [], set()
+        for l in lineas:
+            valores = {
+                'product_uom_qty': l['qty'],
+                'price_unit': l.get('price_unit') or 0.0,
+                'technical_price_unit': 0.0,
+                'discount': l.get('discount') or 0.0,
+                'tax_ids': [(6, 0, l.get('tax_ids') or [])],
+            }
+            sl_id = l.get('sale_order_line_id')
+            # Si dos líneas del carrito apuntan a la misma del presupuesto (el cajero la
+            # duplicó), la primera la actualiza y las demás entran como líneas nuevas.
+            if sl_id and sl_id in de_producto.ids and sl_id not in usadas:
+                usadas.add(sl_id)
+                # Sin product_id: es el mismo producto, y reescribirlo dispara de nuevo los
+                # cálculos de descripción y precio de lista.
+                comandos.append((1, sl_id, valores))
+            else:
+                comandos.append((0, 0, dict(valores, product_id=l['product_id'])))
+        sacadas = de_producto.filtered(lambda sl: sl.id not in usadas)
+        comandos += [(2, sl.id) for sl in sacadas]
+
+        antes = presupuesto.amount_total
+        presupuesto.with_company(config.company_id).write({'order_line': comandos})
+        nuevas = sum(1 for c in comandos if c[0] == 0)
+        presupuesto.message_post(body=_(
+            'Presupuesto actualizado desde la caja %(caja)s por %(usuario)s: %(n)s producto(s) '
+            'agregado(s), %(s)s sacado(s). Total %(antes)s → %(despues)s.',
+            caja=config.name, usuario=self.env.user.name, n=nuevas, s=len(sacadas),
+            antes=presupuesto.currency_id.format(antes),
+            despues=presupuesto.currency_id.format(presupuesto.amount_total)))
+        return {'id': presupuesto.id, 'name': presupuesto.name}
+
 
 class SaleOrderPresupuestoCaja(models.Model):
     """Pedido de Anael (02/12/2026): el presupuesto impreso de la caja muestra precio unitario
