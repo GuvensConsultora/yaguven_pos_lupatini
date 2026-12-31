@@ -1,0 +1,2 @@
+id,name,model_id,group_id/id,operation,domain
+yg_precio_borrado_admin,Reglas de precio borradas,yg.precio.borrado,base.group_system,r,

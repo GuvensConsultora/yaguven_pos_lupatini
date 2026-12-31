@@ -1,6 +1,6 @@
 {
     "name": "Yagüven — POS Lupatini Display",
-    "version": "20.0.1.29.0",
+    "version": "20.0.1.31.0",
     "category": "Point of Sale",
     "summary": "Toggle tarjeta/lista; árbol de categorías con breadcrumb; precio y stock en tarjeta.",
     "author": "Yagüven C.G.",
@@ -8,6 +8,7 @@
     "license": "LGPL-3",
     "depends": ["point_of_sale", "pos_sale", "sale_margin", "yaguven_payment_group"],
     "data": [
+        "security/ir.access.csv",
         "security/tope_descuento_security.xml",
         "security/margen_security.xml",
         "security/volver_borrador_security.xml",
@@ -31,7 +32,8 @@
             "yaguven_pos_lupatini/static/src/js/product_card_list.js",
             "yaguven_pos_lupatini/static/src/js/pricelist_restrict.js",
             "yaguven_pos_lupatini/static/src/js/discount_button.js",
-            "yaguven_pos_lupatini/static/src/js/pricelist_index_fix.js",
+            "yaguven_pos_lupatini/static/src/js/indice_reglas.js",
+            "yaguven_pos_lupatini/static/src/js/precios_al_dia.js",
             "yaguven_pos_lupatini/static/src/js/guardar_presupuesto.js",
             "yaguven_pos_lupatini/static/src/js/presupuesto_sin_anticipo.js",
             "yaguven_pos_lupatini/static/src/js/descripcion_libre.js",
